@@ -73,6 +73,18 @@ For external weather requests, providers receive the request fields needed for t
 
 Do not infer that all providers run for every refresh. The app uses per-feature source selection and availability/coverage checks.
 
+### Provider privacy links and server-side logging — source/policy review 2026-11-28
+
+- `PrivacyPolicyActivity` lists only HTTP sources whose `privacyPolicyUrl` begins with `http`. The code-backed links exist for Open-Meteo, Nominatim, NCEI, OpenWeather, Pirate Weather, ECCC, NWS, and WMO. The list is not a complete privacy review and can vary by flavor and configuration.
+- **Missing or mismatched in-app links:** GeoNames, MET Norway, and IP.SB have no `privacyPolicyUrl` in their source stubs, so they are omitted from the in-app list. IP.SB is linked separately in the root notice. FPAS sets `privacyPolicyUrl` to a page titled Terms of Service, so the in-app screen titled “Privacy policy” presents terms rather than a privacy notice. Find authoritative provider privacy references or clearly label terms links; do not invent provider retention statements.
+- **MET Norway:** its API Terms say direct API requests expose the caller IP and any requested geocoordinates to MET logs, and that API access logs are stored in MET's Oslo data center. MET's privacy statement describes traffic logs, including IP addresses, and possible anonymized sharing with Norwegian authorities for security. Do not infer a 90-day API-log retention period from general website wording unless MET explicitly applies it to API logs. References: [API Terms](https://docs.api.met.no/doc/TermsOfService.html) and [MET privacy statement](https://www.met.no/en/About-us/Privacy).
+- **NWS:** the published NWS privacy statement says its web requests can log originating IP, browser/OS, referrer, requested object, completion status, and timestamps; it says logs may be preserved indefinitely for operational/security purposes. The statement says it applies to NWS websites, so retain that scope caveat when describing API traffic. Reference: [NWS Privacy Policy](https://www.weather.gov/privacy).
+- **OpenWeather:** its published privacy policy states it does not collect or store API request parameters (including locations), IP addresses, User-Agent, or other API request parameters. The app still sends coordinates and an API key in its request; distinguish transmission to the service from the provider's stated storage practice. Reference: [OpenWeather Privacy Policy](https://openweather.co.uk/privacy-policy).
+- **IP.SB:** its current privacy policy says it receives the caller IP and standard request metadata, including User-Agent and requested URL, and keeps short-lived operational logs without specifying a fixed retention period. Its API's `/geoip` endpoint derives an approximate location from the caller's public IP; this is not a GPS upload. Reference: [IP.SB Privacy Policy](https://ip.sb/privacy-policy/).
+- **GeoNames and FPAS:** the official GeoNames service terms document attribution and usage limits but did not establish a privacy/retention statement in this review. FPAS's linked page is its Terms of Service, not a privacy notice. These remain disclosure gaps.
+- Some sources allow a configurable server/instance URL (for example, Open-Meteo, Nominatim, FPAS, and Pirate Weather). When a user changes the instance, the selected host—not necessarily the provider named in the default privacy link—receives the request. The privacy UI and public notice should make custom endpoints' responsibility clear.
+- No live provider request was sent. These are code and published-policy checks, not independent verification of server behavior.
+
 ### MET Norway request conformance — verified 2026-11-28
 
 - The `basic` build includes `app/src/src_nonfreenet/.../MetNoService.kt`; the `freenet` build substitutes a non-network stub. `SourceManager` registers MET Norway among the worldwide weather sources in the active non-free source set.
@@ -146,11 +158,34 @@ These features are distinct from remote telemetry and are enabled only for confi
 - The main manifest also contains `tools:ignore="AllowBackup"`; this suppresses the lint warning and does not disable Android backup. No explicit backup policy was found in the main, debug, or profile source manifests, and no backup-rule XML was present in the repository tree reviewed.
 - Android references: [Auto Backup](https://developer.android.com/identity/data/autobackup) and [app-specific storage](https://developer.android.com/training/data-storage/app-specific).
 
-## 7. Diagnostics and logs
+### User-configured provider credentials — verified source/configuration finding
+
+- `SourceConfigStore` delegates to `ConfigStore`, which stores values in ordinary Android `SharedPreferences` using `Context.MODE_PRIVATE`. The inspected OpenWeather, Pirate Weather, and ECCC settings save user-entered API keys as the `apikey` string in those source-specific preferences. No encrypted-preferences or Android Keystore layer was identified in these code paths or the direct version catalog.
+- These are private app files under Android's app sandbox, but `MODE_PRIVATE` is access control, not encryption. Because the app has no explicit backup exclusion/rules and Android Auto Backup defaults include SharedPreferences, user-entered provider keys are eligible for Android backup/device transfer under the platform's applicable behavior. Actual restore behavior has not been tested.
+- Build-time provider key values are read from untracked `local.properties` and emitted as `BuildConfig` constants when supplied. The committed root `gradle.properties` does not contain provider API key values. Any non-empty build-time key should be checked in the actual distributed APK/AAB because compiled constants can be extracted from an artifact.
+- This creates a product/privacy decision: determine whether user-entered API credentials should be backed up/transferred, excluded from backup, or moved to a deliberate secure-storage design. Do not change backup rules or credential behavior without owner approval; consider migration and restore semantics before choosing encryption.
+
+## 7. Android permissions and exported components
+
+### Manifest permission map — source-level review 2026-11-28
+
+- `INTERNET` supports provider, geocoding, and update-check HTTP requests; `ACCESS_NETWORK_STATE` supports connectivity checks. `ACCESS_WIFI_STATE` is declared but no direct source call site was identified in the reviewed app code.
+- `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` support Android location acquisition. `ACCESS_BACKGROUND_LOCATION` is separately requested through the Location settings screen only after the person chooses the background-access row; the worker uses it to obtain a fresh background location fix.
+- `POST_NOTIFICATIONS` gates notification features on supported Android versions and is requested through the notification settings flow.
+- `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_DATA_SYNC` support the WorkManager weather-update foreground notification. The manifest also declares `FOREGROUND_SERVICE_SPECIAL_USE` for the Quick Settings tile service, whose manifest entry is protected by `android.permission.BIND_QUICK_SETTINGS_TILE` and declares the `tile` special-use subtype.
+- `RECEIVE_BOOT_COMPLETED` starts the exported `BootReceiver` on system boot; the inspected receiver only queries WorkManager's enqueued work to help scheduled work survive OEM behavior. It does not read or transmit location data in that receiver.
+- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is used only when a person taps the battery-optimization troubleshooting row; the app opens Android's system request screen. It is not silently granted by the app.
+- `READ_EXTERNAL_STORAGE` is capped at API 32 and is requested by widget configuration code when reading the current wallpaper for a preview. No upload of that wallpaper was found in the inspected path.
+- `com.android.alarm.permission.SET_ALARM` and `android.permission.EXPAND_STATUS_BAR` are declared, but no direct in-repository call sites were identified in the reviewed code. Keep them as **unmapped**, not confirmed vulnerabilities; verify merged manifests and transitive library needs before considering removal.
+- The main activity is exported for launcher, app-specific navigation, and `geo:` intents; SettingsActivity is exported for Android's application-preferences action. Widget configuration activities and AppWidget receivers are exported for Android's widget framework. The Quick Settings tile is exported but guarded by the system's `BIND_QUICK_SETTINGS_TILE` permission. BootReceiver is exported for the system boot action. `NotificationReceiver` and FileProvider are non-exported; FileProvider uses URI grants. AndroidX Startup provider is non-exported.
+- The WeatherContentProvider is the notable user-data surface: it is exported and protected by the app-specific dangerous `READ_PROVIDER` permission. Its stale permission label/description and payload are documented in section 5; retain the access permission and fix the disclosure only after owner review.
+- This is a source-manifest mapping, not a merged-manifest or device permission test. Reconcile every shipped flavor/build-type manifest and check library manifest merges before release.
+
+## 8. Diagnostics and logs
 
 The inspected `CrashLogUtils.dumpLogs()` path is user-initiated: it runs `logcat *:E -d -f` into a cache file, appends app version/flavor/commit, Android build, and device brand/manufacturer/name/model details, then exposes the file through a notification for the person to open/share. This is a local export path, not an automatic upload in the inspected implementation. Error-level logs may contain additional sensitive context if other code logs it; the person should be told to inspect the file before sharing.
 
-The shared OkHttp logging interceptor is configured to log request/response bodies only when `BreezyWeather.instance.debugMode` is true, and to `NONE` otherwise. The exact runtime definition of that flag and the full set of shipped build variants still need verification. A version-catalog scan found no obvious Firebase Analytics, Crashlytics, Sentry, Amplitude, Mixpanel, Segment, or Adjust dependency declarations; this is not a complete transitive dependency or runtime SDK audit.
+The shared OkHttp logging interceptor is configured to log request/response bodies only when `BreezyWeather.instance.debugMode` is true, and to `NONE` otherwise. `debugMode` is true only when Android marks the application debuggable (`ApplicationInfo.FLAG_DEBUGGABLE`); the configured `release` and `profile` build types are non-debuggable. Debug builds can therefore write full request/response details—including URL query/path credentials for providers that put keys there—to local logcat. This is not an automatic upload. `CrashLogUtils` exports `logcat *:E`, not debug-level HTTP logs, though error-level stack traces may still contain sensitive context. A version-catalog scan found no obvious Firebase Analytics, Crashlytics, Sentry, Amplitude, Mixpanel, Segment, or Adjust direct dependency declarations; this is not a complete transitive dependency or runtime SDK audit.
 
 Before making an absolute statement, scan the complete dependency graph, build variants, manifests, network interceptors, logging wrappers, and CI/release tooling for crash-reporting, analytics, telemetry, attribution, and automatic upload SDKs.
 
@@ -162,30 +197,34 @@ Before making an absolute statement, scan the complete dependency graph, build v
 - The repository's root `LICENSE` is a modified LGPL-3.0 text with additional permissions, and `LICENSE_ADDITIONAL` adds trademark/origin conditions. The `DependenciesActivity` renders the generated dependency inventory, not the root license text. The `LicenseComplianceDialog` is an upstream-fork identity warning, not a license-copy delivery mechanism.
 - This was a debug APK, not a signed release artifact. Recheck the actual `basicRelease` and `freenetRelease` APKs/AABs and their merged manifests before making release claims.
 
-## 8. Consent, telemetry, and data contribution
+## 9. Consent, telemetry, and data contribution
 
 Solstice's project rules require analytics/tracking/ads/social features to remain absent unless explicitly approved. Any future weather-error contribution or remote data sharing must be off by default, described separately from core operation, opt-in, revocable, and disclose the exact payload, purpose, recipient, retention, and data path before activation.
 
 The code inspected in this pass did not establish an active remote forecast-error telemetry pipeline. Do not imply that the future opt-in contribution design is already implemented. Equally, do not use that absence as proof of "no data leaves the device": weather/geocoding/provider requests and local app-to-app sharing are active functionality.
 
-## 9. Remaining evidence to complete the privacy review
+## 10. Remaining evidence to complete the privacy review
 
 - [x] Trace the background-location permission's user-facing request and scheduled-refresh call path: it is a separate, user-controlled permission in Settings → Location; the background worker requires it to acquire a fresh current-location fix.
 - [x] Trace periodic refresh scheduling: WorkManager uses the configured interval (90 minutes by default in non-debug builds), requires network connectivity, and by default skips work when the battery is low. Android may defer execution.
 - [x] Trace the optional update check's default, worker trigger, daily throttle, and GitHub endpoint. Complete enumeration of forced/manual callers and build-flavor support remains open.
 - [x] Confirm that saved-location deletion cascades to all seven inspected dependent tables: weather, source parameters, alerts, daily, hourly, minutely, and normals.
 - [x] Inspect source backup configuration: API 37 target, no explicit backup attributes/rules, and Android Auto Backup defaults make SharedPreferences and the SQLDelight database eligible while cacheDir is excluded.
-- [ ] Verify merged manifests and backup/restore behavior for every shipped variant and supported device.
+- [ ] Verify merged manifests and backup/restore behavior for every shipped variant and supported device, including whether source-specific API-key preferences are backed up/restored.
 - [ ] Trace every call site that clears the separate current-location preference store and verify deletion/reset behavior.
 - [x] Inspect the shared OkHttp cache location, 50 MiB cap, HTTP cache semantics, Android cache-directory lifecycle, and absence of a location-deletion hook in the reviewed client setup.
 - [ ] Inspect provider response headers/cache entries and trace all cache eviction/clear call sites.
-- [ ] Enumerate all permissions and link each to the exact user-visible feature and background worker that uses them.
+- [x] Map declared manifest permissions to their apparent user-facing/background purpose; `SET_ALARM`, `EXPAND_STATUS_BAR`, and `ACCESS_WIFI_STATE` remain unmapped pending merged-manifest/transitive-library verification.
 - [ ] Verify default location, search, reverse-geocoding, and weather-source choices by build flavor and region.
 - [ ] Capture representative sanitized requests for each active external provider and identify which fields (coordinates, place IDs, query text, locale, API key, headers) are transmitted.
-- [ ] Review each provider's current privacy policy, terms, attribution, data retention, onward sharing, and regional limitations.
+- [x] Review provider privacy-link wiring and selected official policies: MET, NWS, OpenWeather, and IP.SB disclosures checked; GeoNames/MET/IP.SB links are absent from the in-app provider list and FPAS links to Terms of Service rather than a privacy notice.
+- [ ] Resolve missing/incorrect provider privacy links and clarify custom provider-instance endpoints.
+- [ ] Continue provider-by-provider review of current terms, attribution, retention, onward sharing, and regional limitations.
 - [x] Inspect the HTTP client/interceptor configuration: update checks use the shared OkHttp client, and no app/device/version fields are added in the reviewed GitHub release request. Exact runtime headers/User-Agent still need capture.
 - [x] Trace the background update-check trigger and 24-hour successful-check throttle; forced/manual callers and per-flavor support remain open.
-- [ ] Audit crash/log export, logging, analytics/telemetry SDKs, notification services, update checks, dependency graph, and all shipped flavors.
+- [x] Inspect the crash-log export path and OkHttp logging mode: user-triggered error-only log export, BODY logging only in debuggable builds, and no obvious direct analytics/crash SDK declaration in the version catalog. Transitive SDK and release-artifact review remains open.
+- [x] Trace OpenWeather, Pirate Weather, and ECCC user-entered API keys into source-specific SharedPreferences; these are eligible for Android Auto Backup under the current source-level configuration.
+- [ ] Decide whether provider API keys should be included in Android backup/device transfer, excluded, or migrated to a secure-storage design.
 - [ ] Complete the remaining local-storage audit: exhaustively trace current-location preference clearing, full reset paths, cache call sites/provider response headers, and real backup/restore behavior.
 - [ ] Verify the Android permission grant flow and third-party client behavior for `READ_PROVIDER`; correct the stale Breezy label/description after copy approval.
 - [ ] Document every configured app-to-app receiver and its payload; confirm the UI clearly explains the selected packages.
@@ -202,10 +241,15 @@ The code inspected in this pass did not establish an active remote forecast-erro
 - [ ] Approve and implement accurate Solstice-specific `READ_PROVIDER` disclosure copy, then test the grant/denial path with a separate client app.
 - [ ] Inspect release and freenet build artifacts; the current CI run only verifies `basicDebug` and skipped the profile artifact because the test signing key was unavailable.
 
-## 10. Reviewed code entry points
+## 11. Reviewed code entry points
 
 - `app/src/main/AndroidManifest.xml` — permissions, custom `READ_PROVIDER`, provider export/read permission.
 - `app/src/main/kotlin/org/breezyweather/sources/SourceManager.kt` — registered sources and default source selection.
+- `app/src/main/kotlin/org/breezyweather/domain/settings/ConfigStore.kt` and `SourceConfigStore.kt` — source preference/credential storage.
+- `app/src/main/kotlin/org/breezyweather/common/di/HttpModule.kt` — shared OkHttp cache and debug logging configuration.
+- `app/src/main/kotlin/org/breezyweather/common/utils/CrashLogUtils.kt` and `LogHelper.kt` — user-triggered error-log export and local logging.
+- `app/src/main/kotlin/org/breezyweather/ui/settings/compose/BackgroundUpdatesSettingsScreen.kt` and `NotificationsSettingsScreen.kt` — battery and notification permission flows.
+- `app/src/main/kotlin/org/breezyweather/remoteviews/config/AbstractWidgetConfigActivity.kt` — wallpaper preview and legacy storage permission.
 - `app/src/src_nonfreenet/org/breezyweather/sources/metno/MetNoApi.kt` and `MetNoService.kt` — MET Norway coordinate requests and User-Agent.
 - `app/src/main/res/values/strings.xml` — current `READ_PROVIDER` permission disclosure strings.
 - `app/src/main/kotlin/org/breezyweather/sources/android/AndroidLocationService.kt` — Android location request/fallback.
@@ -217,14 +261,12 @@ The code inspected in this pass did not establish an active remote forecast-erro
 - `app/src/main/kotlin/org/breezyweather/sources/gadgetbridge/GadgetbridgeService.kt` and `breezyupdatenotifier/BreezyUpdateNotifierService.kt` — local app broadcasts.
 - `app/src/main/kotlin/org/breezyweather/background/provider/WeatherContentProvider.kt` — local exported data provider.
 
-## 11. Licensing and third-party attribution evidence
+## 12. Licensing and third-party attribution evidence
 
 - The root `LICENSE` is an LGPL version 3 text with additional permissions/definitions; `LICENSE_ADDITIONAL` separately prohibits implying contributor trademark rights, misrepresenting material origin, and leaving modified versions unmarked. The README identifies Solstice as an unofficial Breezy Weather fork and links the repository source.
 - The app uses the AboutLibraries Gradle plugin with `offlineMode = true` and the fork-specific `config-fork` metadata directory. `DependenciesActivity` renders the generated `R.raw.aboutlibraries` inventory in the in-app Dependencies screen.
 - The fork-specific metadata currently includes custom records for Breezy Weather (LGPL-3.0-only), Geometric Weather (LGPL-3.0-only), KNMI iOS (EUPL-1.2), Mihon (Apache-2.0), Asap fonts (OFL-1.1), and Google Maps Android utility library (Apache-2.0). Gradle dependency collection supplements these custom records; this file list is not a complete dependency inventory.
 - The code-backed existence of an in-app dependency inventory and custom license metadata is confirmed. Completeness of the generated inventory against each shipped variant, exact notices/source offers in distributed APKs, and compliance with the inherited LGPL additional permissions have not been verified against built artifacts. Do not treat the current inventory as a completed legal review.
-
----
 
 ---
 
