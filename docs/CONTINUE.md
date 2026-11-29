@@ -1,42 +1,46 @@
 # Solstice — current handoff
 
-**Snapshot:** 2026-11-27  
+**Snapshot:** 2026-11-28  
 **Scope:** Solstice Android application only.
 
 ## Current repository state
 
-- `main` remains at baseline `e55a63863ccddd082ef76507cf03abc2b439a922`.
-- This grouped documentation follow-up is on branch `docs/privacy-audit-followup-2026-11-27` in [PR #23](https://github.com/INFORMATION89/Solstice/pull/23), because repository branch protection requires changes to enter `main` through a pull request.
-- PR #22, “maintenance: reconcile Solstice before feature work”, was squash-merged into `main`.
-- Post-merge Build workflow run [46056082442](https://github.com/INFORMATION89/Solstice/actions/runs/46056082442) completed successfully on the exact `main` commit. The build, no-old-icons check, hardcoding guard, and debug APK build passed; profile signing and publication were skipped.
-- No product runtime behavior or feature was introduced by PR #22.
+- `main` is at `58109ef7a739a37b2d9aa6b2c4852703cd60c21b` (PR #24 merge commit).
+- PR #23, the privacy audit documentation follow-up, is merged. PR #24, the canvas notes and screenshots, is also merged. Both were documentation-only; neither changed app runtime behavior.
+- PR #24's Build workflow completed successfully on its head commit. Formatting, selected module/app unit tests, and the `basicDebug` build passed. The test signing key was unavailable, so the profile build and testing pre-release were skipped.
+- There are no open pull requests as of this handoff snapshot.
 
-## Completed audit work after the merge
+## Audit findings confirmed 2026-11-28
 
-1. Confirmed all seven SQLDelight tables dependent on saved locations use `ON DELETE CASCADE`: weather, source parameters, alerts, daily, hourly, minutely, and normals. The configured SQLite driver enables foreign keys. `LocationRepository.delete()`, `deleteAll()`, and the sync-style `addAll()` path delete location rows.
-2. Confirmed that the current-location preference store is separate from the database. Its clear method resets latitude, longitude, and timestamp, but a complete call-site/reset trace remains open.
-3. Inspected the HTTP cache: OkHttp stores up to 50 MiB in `cacheDir/http_cache`. HTTP response directives govern cacheability/freshness; cacheDir is excluded from Android Auto Backup and may be evicted by the OS. No location-specific cache cleanup is configured in the reviewed client setup.
-4. Confirmed the app targets API 37 and has no explicit backup attributes or rules in the inspected source manifest. Android's default Auto Backup behavior makes private SharedPreferences and the database eligible for backup; actual merged-variant and device restore behavior still needs testing.
-5. Inspected the license evidence: LGPL v3 text plus `LICENSE_ADDITIONAL`, fork-specific AboutLibraries configuration, custom metadata records, and the in-app Dependencies screen. Built-artifact inventory completeness and distribution obligations remain to be reconciled.
+1. **MET Norway coordinates — confirmed terms mismatch.** The active `basic` source set includes MET Norway. Its four coordinate-bearing API operations receive raw `Location.latitude` / `longitude` values. The current-location store rounds to six decimals; saved locations retain their stored precision. MET's current terms require no more than four decimal places. Apply provider-specific truncation at the MET request boundary; do not globally reduce Solstice's stored precision.
+2. **MET request caching — not yet verified.** The shared OkHttp cache is 50 MiB and standard HTTP caching is enabled, but no real MET response headers were captured. Verify `Expires`, `Last-Modified`, and actual request intervals against current MET requirements.
+3. **`READ_PROVIDER` disclosure — confirmed defect.** The exported provider is protected by the app-specific dangerous read permission, but its label and description still identify Breezy Weather and describe the data imprecisely. The provider has no additional in-code package allowlist. Replace the copy only after owner approval, then test grant/denial with a separate app.
+4. **Android backup — source-level behavior confirmed, device behavior open.** The main manifest omits explicit backup attributes/rules; `tools:ignore="AllowBackup"` only suppresses lint. SharedPreferences and the SQLDelight database are eligible under Android defaults. Merged-manifest and backup/restore tests remain open.
+5. **Current-location deletion — incomplete.** `CurrentLocationStore` is separate from SQLDelight. The refresh path updates it, but all clear/reset call sites and the complete deletion lifecycle have not been exhaustively traced.
+6. **License packaging — artifact gap identified.** The inspected `basicDebug` APK has a 201-entry AboutLibraries inventory and bundled `META-INF/COPYRIGHT` / `META-INF/NOTICE.md`, but no standalone root license files or embedded LGPL/GPL text. This needs artifact-level review and qualified legal assessment before release; do not claim compliance from the dependency inventory alone.
+7. **Audit scope remains partial.** Provider-by-provider request payloads and policies, all permission-to-feature mappings, transitive diagnostics/analytics, app-to-app receiver behavior, and physical-device tests are still open.
 
-## Remaining work
+Detailed evidence and remaining checklist: [PRIVACY_DATA_MAP.md](PRIVACY_DATA_MAP.md).
 
-1. Exhaustively trace `CurrentLocationStore.clearCurrentLocation()` call sites, all saved-place removal/reset flows, and any account/app reset behavior.
-2. Verify merged manifests and Auto Backup/device-transfer behavior for every shipped build variant; decide whether location preferences and saved-place database should be excluded or selectively backed up. Do not change backup policy without resolving the product/privacy decision.
-3. Inspect provider response cache headers and all cache eviction/clear call sites; establish whether location-derived responses are cacheable and when they expire.
-4. Reconcile generated AboutLibraries output against dependencies in every shipped variant and inspect actual APK contents for license texts/notices and LGPL source/relink obligations.
-5. Review the stale `READ_PROVIDER` label/description (“Breezy Weather”) and the provider's Android permission/access behavior. Any user-facing copy or access-policy change requires a separate review.
-6. Continue the remaining provider terms/privacy/attribution, permissions, diagnostics, and build-variant audit in `docs/PRIVACY_DATA_MAP.md`.
-7. Physical-device, TalkBack, visual, and performance checks remain **NOT TESTED**.
+## Remaining work — priority order
+
+1. Add and test MET-specific coordinate truncation for all four MET endpoints; capture actual MET response headers and verify cache behavior.
+2. Trace all `CurrentLocationStore.clearCurrentLocation()` callers, saved-place removal, and full reset flows; verify whether location-specific cached responses need deletion.
+3. Inspect merged manifests for every shipped flavor/build type and perform Android cloud-backup/device-transfer restore tests. Make no backup-policy change without the product/privacy decision.
+4. Review every active provider's exact request payload, current terms/privacy policy, retention, attribution, regional coverage, and refresh behavior.
+5. Map every Android permission and exported component to its actual UI, background worker, and data disclosure. Resolve the stale `READ_PROVIDER` prompt after owner-approved wording.
+6. Complete the dependency/runtime diagnostics audit, including release variants, log export, HTTP logging, analytics/crash SDKs, and automatic uploads.
+7. Resolve license and source/relink obligations against actual release APK/AAB artifacts and the root modified LGPL terms.
+8. Complete physical-device, TalkBack, visual, large-text, and performance checks. These remain **NOT TESTED** by repository inspection or CI.
 
 ## Known boundaries
 
 - Meridian remains independent; Solstice must not introduce an unapproved Meridian integration.
 - Motion-UI is independently maintained. Solstice documents only its pinned consumer contract.
-- Root `PRIVACY.md` is Solstice-specific but the evidence audit remains partial. Do not broaden public claims beyond verified behavior.
+- Root `PRIVACY.md` is Solstice-specific, but the evidence audit remains partial. Do not broaden public claims beyond verified behavior.
 - No new provider, telemetry, analytics, monetization, or product behavior is authorized by this audit.
-- Solstice is currently a non-commercial project: no advertising, subscriptions, paid features, or in-app purchases are planned.
+- Solstice is currently a non-commercial project; monetization remains outside the current product scope.
 
 ## Working method
 
-Keep related documentation changes atomic, avoid small PRs and unnecessary CI runs, and do not alter runtime privacy/security behavior or publish releases without explicit authorization. Branch protection requires reviewed PRs for changes to `main`.
+Keep related documentation changes atomic, avoid small PRs and unnecessary CI runs, and do not alter runtime privacy/security behavior or publish releases without explicit authorization. Branch protection requires changes to `main` through pull requests.
