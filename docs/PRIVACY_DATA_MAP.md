@@ -1,7 +1,7 @@
 # Solstice privacy and data-flow map
 
 **Status:** Internal technical audit; partial code-backed findings  
-**Reviewed:** 2026-11-27  
+**Reviewed:** 2026-11-28  
 **Internal evidence map; not a public notice or legal opinion.** This document records implementation paths inspected so far. The public Solstice notice is in the repository root `PRIVACY.md`; this internal map does not establish that provider behavior, dependency instrumentation, retention, build variants, or legal obligations have been fully reviewed.
 
 ## 1. Relationship to the public notice
@@ -57,6 +57,16 @@ For external weather requests, providers receive the request fields needed for t
 
 Do not infer that all providers run for every refresh. The app uses per-feature source selection and availability/coverage checks.
 
+### MET Norway request conformance — verified 2026-11-28
+
+- The `basic` build includes `app/src/src_nonfreenet/.../MetNoService.kt`; the `freenet` build substitutes a non-network stub. `SourceManager` registers MET Norway among the worldwide weather sources in the active non-free source set.
+- `MetNoApi` defines four coordinate-bearing operations: Locationforecast, Nowcast, Air Quality, and MetAlerts. `MetNoService.requestWeather()` passes `location.latitude` and `location.longitude` directly to all four operations without provider-specific truncation.
+- `RefreshHelper.updateCurrentCoordinates()` rounds the current-location fix to six decimal places before storing it. Saved-place coordinates are persisted separately in SQLDelight. Neither path enforces MET Norway's maximum of four decimal places at the MET request boundary. This is a confirmed source-level terms mismatch whenever a selected location has more than four decimal places.
+- Required remediation is source-specific: truncate coordinates to at most four decimals for every MET Norway request. Do not reduce the precision of Solstice's stored coordinates globally; other providers may need different precision.
+- The MET User-Agent is built as app brand/version plus `BuildConfig.REPORT_ISSUE`. Solstice config points that field to its GitHub Issues page. The request is identifiable, but the current Terms require contact information; the project owner should confirm that the issue-tracker URL is an adequate contact route or supply a dedicated contact address. No request was sent during this audit.
+- The shared OkHttp client has a 50 MiB cache and no MET-specific request policy. OkHttp's standard cache can honor response freshness and validators, but actual MET response headers and observed request intervals were not captured. Compliance with MET's current `Expires` / `If-Modified-Since` rules therefore remains unverified. The app's default background refresh interval is 90 minutes; actual MET network traffic depends on the server cache headers and cache behavior.
+- Current official requirements: [MET Weather API Terms of Service](https://docs.api.met.no/doc/TermsOfService.html) (revised 2026-11-05), [Locationforecast FAQ](https://api.met.no/doc/locationforecast/FAQ), and [Locationforecast documentation](https://api.met.no/weatherapi/locationforecast/2.0/documentation). The terms require no more than four decimal places, require honoring `Expires` and `Last-Modified` caching information, and prohibit repeating identical Locationforecast requests more frequently than 30 minutes in the Nordic area or three hours elsewhere.
+
 ## 4. Optional app update check
 
 - User preference: `SettingsManager.isAppUpdateCheckEnabled` defaults to `false`.
@@ -90,6 +100,8 @@ These features are distinct from remote telemetry and are enabled only for confi
 - The provider can return saved places including precise latitude/longitude, current-place indicator, timezone and place labels, and weather data (including current/hourly/daily/minutely weather and other available features).
 - The inspected provider's `isAllowedPackage()` method currently returns `true`; the access boundary is therefore the manifest's Android read permission, not a second in-code package allowlist. Keep the permission intact and make its Android permission prompt accurately disclose the data exposed.
 - The permission label and description strings still say "Breezy Weather". They need a separate Solstice-specific copy/security review before users are asked to grant the permission.
+- Verified resource values in `app/src/main/res/values/strings.xml`: label is "Read Breezy Weather data"; description says "get weather information from Breezy Weather" and explicitly mentions location coordinates. The manifest declares the permission as `dangerous` and the provider as exported with that `readPermission`. `WeatherContentProvider.isAllowedPackage()` currently returns `true`, so there is no second in-code package allowlist; Android's permission grant is the effective access boundary.
+- Treat the stale wording as a privacy disclosure defect, not cosmetic rebranding. The replacement must clearly say that another app can read saved locations (including precise coordinates) and weather data. Copy changes remain subject to the project's owner-approval rule; no runtime strings were changed in this audit.
 - This mechanism is local Android app-to-app access, not a Solstice-hosted cloud API.
 - `PrivacyPolicyActivity.kt` dynamically lists privacy-policy URLs for HTTP weather sources returned by `SourceManager.getHttpSources()` and can show the configured app privacy URL. This provider-link list does not by itself validate every statement in the Solstice-owned root `PRIVACY.md`; public wording must remain limited to reviewed behavior.
 
@@ -115,6 +127,7 @@ These features are distinct from remote telemetry and are enabled only for confi
 - The app targets Android API 37. Its merged source manifest does not set `android:allowBackup`, `android:fullBackupContent`, or `android:dataExtractionRules`, and no backup-rules XML was found in the app resource tree.
 - For apps targeting API 23 or higher, Android Auto Backup is enabled by default when `android:allowBackup` is omitted. Its default included data classes cover private SharedPreferences and databases; cache directories are excluded. On the inspected configuration, `current_location` preferences and `breezyweather.db` are therefore eligible for Auto Backup unless overridden by a manifest overlay, device policy, or platform behavior.
 - This is a source/configuration finding, not a successful backup-and-restore test. Cloud backup and device-to-device transfer behavior can differ by Android version and device manufacturer. Verify the merged manifests for every shipped variant and test backup/restore before making stronger claims.
+- The main manifest also contains `tools:ignore="AllowBackup"`; this suppresses the lint warning and does not disable Android backup. No explicit backup policy was found in the main, debug, or profile source manifests, and no backup-rule XML was present in the repository tree reviewed.
 - Android references: [Auto Backup](https://developer.android.com/identity/data/autobackup) and [app-specific storage](https://developer.android.com/training/data-storage/app-specific).
 
 ## 7. Diagnostics and logs
@@ -124,6 +137,14 @@ The inspected `CrashLogUtils.dumpLogs()` path is user-initiated: it runs `logcat
 The shared OkHttp logging interceptor is configured to log request/response bodies only when `BreezyWeather.instance.debugMode` is true, and to `NONE` otherwise. The exact runtime definition of that flag and the full set of shipped build variants still need verification. A version-catalog scan found no obvious Firebase Analytics, Crashlytics, Sentry, Amplitude, Mixpanel, Segment, or Adjust dependency declarations; this is not a complete transitive dependency or runtime SDK audit.
 
 Before making an absolute statement, scan the complete dependency graph, build variants, manifests, network interceptors, logging wrappers, and CI/release tooling for crash-reporting, analytics, telemetry, attribution, and automatic upload SDKs.
+
+### CI artifact inspection — 2026-11-28
+
+- The successful Build workflow for PR #24 ran on commit `9bd743d` and produced the `basicDebug` APK artifact. The workflow's test-signing key was unavailable, so the profile APK and testing pre-release were skipped. The workflow runs formatting, selected module/app unit tests, and `assembleBasicDebug`; it does not build the `release` variant or the `freenet` flavor.
+- A downloaded `basicDebug` APK from the immediately preceding runtime baseline (`e55a638`) was inspected. PR #23 and PR #24 changed documentation only, so this artifact represents the same app source as the current main branch. Its generated `res/raw/aboutlibraries.json` contains 201 library records; every referenced license identifier has a matching license entry in that JSON. The APK also contains `META-INF/COPYRIGHT` and `META-INF/NOTICE.md`.
+- The inspected APK contains no standalone `LICENSE`, `LICENSE_ADDITIONAL`, LGPL, or GPL license-text file. The AboutLibraries JSON contains license identifiers and URLs but no embedded license text. This does not by itself establish a legal violation, because obligations depend on the exact covered works and distribution model; it is a concrete packaging/compliance gap that needs a documented legal review and an artifact-level remediation decision before public release.
+- The repository's root `LICENSE` is a modified LGPL-3.0 text with additional permissions, and `LICENSE_ADDITIONAL` adds trademark/origin conditions. The `DependenciesActivity` renders the generated dependency inventory, not the root license text. The `LicenseComplianceDialog` is an upstream-fork identity warning, not a license-copy delivery mechanism.
+- This was a debug APK, not a signed release artifact. Recheck the actual `basicRelease` and `freenetRelease` APKs/AABs and their merged manifests before making release claims.
 
 ## 8. Consent, telemetry, and data contribution
 
@@ -156,10 +177,21 @@ The code inspected in this pass did not establish an active remote forecast-erro
 - [ ] Review the public notice against all shipped build variants, current provider policies, Android backup/deletion behavior, dependency diagnostics, and applicable legal requirements.
 - [ ] Review user-visible permission and consent wording before changing it.
 
+- [x] Inspect MET Norway request construction for the active `basic` flavor: four API methods pass raw coordinates; provider-specific four-decimal truncation is missing.
+- [ ] Add and test MET-specific coordinate truncation for Locationforecast, Nowcast, Air Quality, and MetAlerts; verify all selected-place paths.
+- [ ] Capture real MET response cache headers and verify OkHttp freshness/conditional-request behavior against current MET terms for Nordic and non-Nordic locations.
+- [x] Inspect the actual `basicDebug` APK dependency inventory: 201 library records and no unresolved license identifiers in the generated JSON.
+- [ ] Resolve license-text and notice delivery for all shipped artifacts, including the root modified LGPL text, GPL text required by its terms where applicable, and `LICENSE_ADDITIONAL` conditions; obtain qualified legal review.
+- [x] Confirm the `READ_PROVIDER` permission label and description still say Breezy Weather and that the exported provider relies on the dangerous permission without a second package allowlist.
+- [ ] Approve and implement accurate Solstice-specific `READ_PROVIDER` disclosure copy, then test the grant/denial path with a separate client app.
+- [ ] Inspect release and freenet build artifacts; the current CI run only verifies `basicDebug` and skipped the profile artifact because the test signing key was unavailable.
+
 ## 10. Reviewed code entry points
 
 - `app/src/main/AndroidManifest.xml` — permissions, custom `READ_PROVIDER`, provider export/read permission.
 - `app/src/main/kotlin/org/breezyweather/sources/SourceManager.kt` — registered sources and default source selection.
+- `app/src/src_nonfreenet/org/breezyweather/sources/metno/MetNoApi.kt` and `MetNoService.kt` — MET Norway coordinate requests and User-Agent.
+- `app/src/main/res/values/strings.xml` — current `READ_PROVIDER` permission disclosure strings.
 - `app/src/main/kotlin/org/breezyweather/sources/android/AndroidLocationService.kt` — Android location request/fallback.
 - `app/src/src_nonfreenet/org/breezyweather/sources/ipsb/IpSbLocationService.kt` and `IpSbLocationApi.kt` — IP.SB location.
 - `app/src/src_nonfreenet/org/breezyweather/sources/geonames/GeoNamesService.kt` — location search.
