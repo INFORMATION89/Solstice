@@ -31,22 +31,25 @@ Detailed evidence and remaining checklist: [PRIVACY_DATA_MAP.md](PRIVACY_DATA_MA
 - The public notice currently describes GeoNames as the location-search source, implies GeoNames receives locale parameters, and omits Natural Earth as an offline reverse-geocoding fallback. It should also qualify Android Geocoder's potential network behavior. These public-copy corrections remain pending owner review.
 - Findings are documented in the internal evidence map. No runtime behavior or public privacy copy was changed.
 
-## Additional findings — provider policies, credentials, and permissions
+## Additional findings — location retention, provider policies, credentials, and notifications
 
-- The in-app provider-policy list filters to HTTP(S) `privacyPolicyUrl` values. GeoNames, MET Norway, and IP.SB have no source policy URL; FPAS points to Terms of Service rather than a privacy notice. The root notice links IP.SB separately, but these omissions/mismatches need owner review.
-- MET's API terms say direct requests expose IP addresses and requested coordinates in access logs stored in Oslo. NWS's published website privacy policy describes request metadata logging and says logs may be preserved indefinitely. OpenWeather's published privacy policy says it does not collect/store API request parameters or IP/User-Agent. IP.SB's policy describes IP and request-metadata processing with short-lived operational logs but no fixed retention period. These are provider statements, not independently verified server behavior.
-- User-entered OpenWeather, Pirate Weather, and ECCC API keys are stored in source-specific SharedPreferences via `ConfigStore`; these are private app files but not encrypted by this code. Because SharedPreferences are eligible for Android Auto Backup under the current manifest defaults, these keys may be included in backup/device transfer. Actual restore behavior is untested; the backup/credential decision remains open.
-- The manifest permission map is now documented. `SET_ALARM`, `EXPAND_STATUS_BAR`, and `ACCESS_WIFI_STATE` remain unmapped pending merged-manifest and transitive-library checks. Debug builds enable HTTP BODY logging; release/profile are non-debuggable and use no HTTP body logging. No direct analytics/crash SDK declaration was found in the version catalog, but transitive review remains open.
-- No runtime behavior, permission declarations, backup policy, credentials, or public privacy copy were changed.
+- Revoking location permission does not clear `CurrentLocationStore`. Manual refresh and the background worker can continue using last-known coordinates while the current-location entry remains usable. Removing the last current-location entry clears the store. This needs a product/privacy decision and clear public wording.
+- The background update progress notification is explicitly public and displays city names. Precipitation notifications are also public and include the location label. Android says public notifications reveal full content on lock screens and during screen sharing. Review whether these should use a private public-version summary.
+- Background refresh failures create a local cache file with place names and error text. The notification opens it in an external viewer only after the user taps; no automatic upload was found.
+- Provider policy-link correction: GeoNames has no in-app privacy URL; FPAS links Terms of Service. MET and IP.SB do have privacy links in the non-freenet implementation, while freenet stubs leave them empty. ECCC/NCEI/NWS/WMO links have app- or website-scope caveats that do not clearly describe third-party API processing.
+- Open-Meteo's API privacy statement describes 90-day webserver log deletion and the free API is non-commercial. Nominatim's public usage policy requires User-Agent, attribution, no autocomplete, at most one request/second per application, and caching where applicable. Solstice searches only on explicit submit and supplies attribution/User-Agent; rate limiting and actual cache behavior remain unverified.
+- Pirate Weather's API docs support putting the secret in an `apikey` header with a dummy path key; Solstice currently places the actual key in the URL path. OpenWeather puts its key in the query string and ECCC in a header. Debug builds log full HTTP details without redaction; release/profile builds do not.
+- The API-key backup finding remains: OpenWeather, Pirate Weather, and ECCC user keys are stored in SharedPreferences and are eligible for Android Auto Backup/device transfer under the current source-level configuration.
+- No runtime behavior, permission declarations, backup policy, credentials, notifications, or public privacy copy were changed.
 
 ## Remaining work — priority order
 
 1. Add and test MET-specific coordinate truncation for all four MET endpoints; capture actual MET response headers and verify cache behavior.
 2. Trace all `CurrentLocationStore.clearCurrentLocation()` callers, saved-place removal, and full reset flows; verify whether location-specific cached responses need deletion.
 3. Inspect merged manifests for every shipped flavor/build type and test cloud backup/device transfer, especially source-specific API-key preferences. Decide credential backup behavior before changing backup rules.
-4. Resolve provider policy-link gaps and review every active provider's exact request payload, terms/privacy policy, retention, attribution, regional coverage, custom endpoints, and refresh behavior.
+4. Resolve provider policy-link gaps and review every active provider's exact request payload, API-specific terms/privacy, retention, attribution, regional coverage, custom endpoints, and refresh behavior; verify Nominatim rate/cache compliance.
 5. Map every Android permission and exported component to its actual UI, background worker, and data disclosure. Resolve the stale `READ_PROVIDER` prompt after owner-approved wording.
-6. Complete the transitive dependency/runtime diagnostics audit, including release variants, error-log export, debug-only HTTP logging, analytics/crash SDKs, and automatic uploads.
+6. Complete the transitive dependency/runtime diagnostics audit, including release variants, error-log export, debug-only HTTP logging/key redaction, analytics/crash SDKs, and automatic uploads.
 7. Resolve license and source/relink obligations against actual release APK/AAB artifacts and the root modified LGPL terms.
 8. Complete physical-device, TalkBack, visual, large-text, and performance checks. These remain **NOT TESTED** by repository inspection or CI.
 
