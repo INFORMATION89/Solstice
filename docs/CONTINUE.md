@@ -22,6 +22,13 @@
 
 Detailed evidence and remaining checklist: [PRIVACY_DATA_MAP.md](PRIVACY_DATA_MAP.md).
 
+## Additional geocoding findings — 2026-11-28
+
+- The actual location-search source list contains GeoNames only. Its request sends the typed query, fuzzy threshold, result limit, configured username, and response style; the locale-derived language code is used only for local result conversion, not sent to GeoNames. The root privacy notice's statement that language/locale parameters are sent to GeoNames needs correction after owner review.
+- GeoNames has no HTTP(S) `privacyPolicyUrl` in its source stub, so the in-app privacy-policy list omits it. Its official web-services terms document attribution and service limits, but no authoritative provider retention statement was identified. Do not use the unrelated geonames.com domain as the API provider.
+- Reverse-geocoding default selection is Android Geocoder when available in the non-freenet flavor, otherwise Nominatim. Natural Earth is registered but is not the default; its bundled polygon lookup is local. Android's official Geocoder documentation warns that its implementation may hit the network, with the actual backend dependent on the device/OS. The public notice should qualify that behavior rather than imply a guaranteed on-device lookup.
+- These findings are documented in the internal evidence map. No public privacy copy or runtime behavior was changed.
+
 ## Remaining work — priority order
 
 1. Add and test MET-specific coordinate truncation for all four MET endpoints; capture actual MET response headers and verify cache behavior.
@@ -44,3 +51,7 @@ Detailed evidence and remaining checklist: [PRIVACY_DATA_MAP.md](PRIVACY_DATA_MA
 ## Working method
 
 Keep related documentation changes atomic, avoid small PRs and unnecessary CI runs, and do not alter runtime privacy/security behavior or publish releases without explicit authorization. Branch protection requires changes to `main` through pull requests.
+
+---
+
+Made by ChatGPT
