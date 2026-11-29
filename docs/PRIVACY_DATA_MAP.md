@@ -44,6 +44,16 @@ Do not broaden public claims beyond the code paths and provider behavior actuall
 - Android Geocoder is an OS API; the actual provider/network path can depend on the device and Android implementation. Do not promise that reverse geocoding is always on-device.
 - Natural Earth is also registered, but its actual use and local-data behavior need a call-site-level check before describing it as an offline alternative.
 
+### Geocoding source selection and disclosure — verified 2026-11-28
+
+- `SourceManager.locationSearchSourceList` contains only `GeoNamesService`. The active location-search request sends the entered query (`q`), fuzzy threshold, result limit, configured GeoNames username, and response style. The locale-derived `languageCode` is used locally when converting returned results; it is **not** sent as a GeoNames request parameter in the inspected implementation. The public notice currently says language/locale parameters may be sent to GeoNames; that wording is not supported by this request implementation and should be corrected during the separately approved public-notice review.
+- GeoNames' source stub sets `privacyPolicyUrl = ""`. `PrivacyPolicyActivity` filters its provider list to HTTP(S) privacy URLs, so GeoNames is omitted from the in-app provider-policy list. The official GeoNames web-service terms page documents attribution and service limits, but the reviewed implementation does not provide a privacy-policy URL or a provider-specific retention statement. Do not substitute the unrelated `geonames.com` domain for the GeoNames web service at `geonames.org`. Resolve an authoritative privacy/contact reference with the provider before making retention claims.
+- The official GeoNames web-services page says each request must include the registered `username`; the official terms state CC BY attribution is required and describe service-credit limits (10,000/day per application and 1,000/hour). References: [GeoNames web services](https://www.geonames.org/export/web-services.html) and [GeoNames terms](https://www.geonames.org/export/).
+- `SourceManager.getDefaultSourceForFeature(REVERSE_GEOCODING)` selects Android's native Geocoder first in the non-freenet flavor when `Geocoder.isPresent()`; otherwise it selects Nominatim. Natural Earth is registered as another reverse-geocoding source, but it is **not** the default selected by this method. Its implementation matches coordinates against bundled Natural Earth country polygons and returns country-level information locally; it does not issue an HTTP request.
+- Android's official `Geocoder` API documentation explicitly warns that geocoding may hit the network. The actual backend is supplied by the device/OS implementation and is not identified or controlled by Solstice. Therefore, do not describe the Android Geocoder path as guaranteed on-device/offline. The public notice already names Android Geocoder and Nominatim, but should explicitly qualify that the Android service may use a network backend and that its provider/privacy handling depends on the device. Reference: [Android Geocoder API](https://developer.android.com/reference/android/location/Geocoder).
+- Natural Earth publishes its map data as public domain. That licensing status is separate from its runtime privacy behavior: the app's inspected Natural Earth reverse lookup is local because it uses bundled GeoJSON. Reference: [Natural Earth terms](https://www.naturalearthdata.com/about/terms-of-use/).
+- These are source-level findings. No live requests were sent, and no network interception or device-specific Geocoder backend was tested.
+
 ## 3. Weather, air-quality, pollen, and alert providers
 
 The current `SourceManager` source lists include:
@@ -207,3 +217,7 @@ The code inspected in this pass did not establish an active remote forecast-erro
 - The app uses the AboutLibraries Gradle plugin with `offlineMode = true` and the fork-specific `config-fork` metadata directory. `DependenciesActivity` renders the generated `R.raw.aboutlibraries` inventory in the in-app Dependencies screen.
 - The fork-specific metadata currently includes custom records for Breezy Weather (LGPL-3.0-only), Geometric Weather (LGPL-3.0-only), KNMI iOS (EUPL-1.2), Mihon (Apache-2.0), Asap fonts (OFL-1.1), and Google Maps Android utility library (Apache-2.0). Gradle dependency collection supplements these custom records; this file list is not a complete dependency inventory.
 - The code-backed existence of an in-app dependency inventory and custom license metadata is confirmed. Completeness of the generated inventory against each shipped variant, exact notices/source offers in distributed APKs, and compliance with the inherited LGPL additional permissions have not been verified against built artifacts. Do not treat the current inventory as a completed legal review.
+
+---
+
+Made by ChatGPT
