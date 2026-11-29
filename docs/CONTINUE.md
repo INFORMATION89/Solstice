@@ -24,10 +24,12 @@ Detailed evidence and remaining checklist: [PRIVACY_DATA_MAP.md](PRIVACY_DATA_MA
 
 ## Additional geocoding findings — 2026-11-28
 
-- The actual location-search source list contains GeoNames only. Its request sends the typed query, fuzzy threshold, result limit, configured username, and response style; the locale-derived language code is used only for local result conversion, not sent to GeoNames. The root privacy notice's statement that language/locale parameters are sent to GeoNames needs correction after owner review.
-- GeoNames has no HTTP(S) `privacyPolicyUrl` in its source stub, so the in-app privacy-policy list omits it. Its official web-services terms document attribution and service limits, but no authoritative provider retention statement was identified. Do not use the unrelated geonames.com domain as the API provider.
-- Reverse-geocoding default selection is Android Geocoder when available in the non-freenet flavor, otherwise Nominatim. Natural Earth is registered but is not the default; its bundled polygon lookup is local. Android's official Geocoder documentation warns that its implementation may hit the network, with the actual backend dependent on the device/OS. The public notice should qualify that behavior rather than imply a guaranteed on-device lookup.
-- These findings are documented in the internal evidence map. No public privacy copy or runtime behavior was changed.
+- Correction to the initial interim note: GeoNames is not the only location-search source. Open-Meteo and Nominatim also implement `LocationSearchSource` and are included in `SourceManager.sourceList`. The build default is Open-Meteo (`DEFAULT_LOCATION_SEARCH_SOURCE`, unless overridden locally); GeoNames and Nominatim are alternate sources.
+- Open-Meteo sends the query, result count, and locale language code. Nominatim sends the query, Accept-Language, result limit, and app User-Agent. GeoNames sends query, fuzzy threshold, result limit, configured username, and response style; the locale is used locally and is not sent to GeoNames.
+- GeoNames' source stub has an empty privacy-policy URL, which excludes it from the in-app policy list. Its official service pages provide terms and attribution guidance, but the audit did not identify an authoritative privacy/retention statement.
+- Reverse geocoding selects Android Geocoder where available in the non-freenet flavor, otherwise Nominatim, for the normal preset path. The build-level fallback source defaults to Natural Earth; on remote/device geocoder failure, Solstice uses Natural Earth's bundled country-boundary data locally. Android Geocoder may use a network backend depending on device/OS.
+- The public notice currently describes GeoNames as the location-search source, implies GeoNames receives locale parameters, and omits Natural Earth as an offline reverse-geocoding fallback. It should also qualify Android Geocoder's potential network behavior. These public-copy corrections remain pending owner review.
+- Findings are documented in the internal evidence map. No runtime behavior or public privacy copy was changed.
 
 ## Remaining work — priority order
 
@@ -51,6 +53,8 @@ Detailed evidence and remaining checklist: [PRIVACY_DATA_MAP.md](PRIVACY_DATA_MA
 ## Working method
 
 Keep related documentation changes atomic, avoid small PRs and unnecessary CI runs, and do not alter runtime privacy/security behavior or publish releases without explicit authorization. Branch protection requires changes to `main` through pull requests.
+
+---
 
 ---
 
