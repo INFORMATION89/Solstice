@@ -14,13 +14,36 @@ another doc disagree, this file wins, and the other doc gets fixed.
 Rule for this file: when a decision changes, edit it here and add a dated line to LOG.md. Don't append
 logs, session notes or build reports here.
 
-## Direction (discussed with the project owner 2026-11-22; proposals remain subject to approval before implementation)
+## Selective rebuild (approved direction, 2026-12-04)
 
-1. **Motion-UI is the shared UI dependency.** Solstice consumes only stable, reviewed components
-   available in its pinned revision. Solstice retains ownership of page composition, toolbar,
-   navigation, weather cards, app-specific sheets, theme values, accessibility decisions, and product
-   behavior. Generic framework implementation and Motion Lab work belong in Motion-UI; Solstice's
-   consumer contract is documented in INTEGRATIONS.md.
+1. **Freeze legacy feature development by policy.** This repository is the reference for the
+   existing Breezy-derived Android app. Preserve its Git history, LGPL-3.0, additional terms,
+   attribution, notices and applicable distribution obligations. Scope future legacy changes to
+   documentation/evidence and separately approved critical fixes or compliance work.
+   Administrative freeze and release controls must be verified separately.
+2. **Build an independent app in a separate fresh repository.** Establish fresh history and
+   Apache-2.0 for independently owned rebuild code. Exclude Breezy code by default. Any exception
+   requires separate written rights and compatibility review for the exact material and use.
+   Apache-2.0 for new work cannot change the license or obligations of legacy code or builds.
+   Repository name, setup, signing, package ID and distribution require separate owner action.
+3. **Use Compose and Material 3 first.** Solstice owns its screens, tokens, motion, accessibility,
+   navigation, weather presentation and recommendation policy. Evaluate official public APIs first,
+   then a maintained library for a measured gap, then a small app-owned implementation where
+   justified. Motion-UI is neither a dependency nor a milestone for the rebuild.
+4. **Preserve the distinctive interactions through evidence.** Use the
+   [behavior catalog](BEHAVIOR_CATALOG.md) and [provenance register](PROVENANCE.md). Design
+   against observable behavior and approved references. Implement in a debug-only Solstice Lab
+   before wiring the app shell. Use fixture weather and local-only storage while integrations
+   qualify. See [dependencies](DEPENDENCIES.md), [integration boundaries](INTEGRATIONS.md) and the
+   [SOL-R0–R6 gates](ROADMAP.md).
+
+## Product decisions to carry into the rebuild
+
+These decisions guide design. Review exact defaults, gaps, implementation, and scope at the
+relevant gate. The [previous plan](https://github.com/INFORMATION89/Solstice/blob/58109ef7a739a37b2d9aa6b2c4852703cd60c21b/docs/PLAN.md) preserves the legacy framework and fork history.
+
+1. **Design ownership stays with Solstice.** Each interaction must have acceptance criteria, an
+   accessible path, and a reduced-motion form where relevant.
 2. **Forecast keeps today's layout** (Marco, 2026-11-22: "it's more unique"). The layout wireframes
    (design canvas "Solstice layout directions") are not the new Forecast; what stays from them:
    - **A2 is the pattern for cards that aren't full pages:** a partial sheet that grows out of the
@@ -40,9 +63,8 @@ logs, session notes or build reports here.
      **By default the important, relevant card moves to the top** while it matters, then goes back to its
      place in your order (Marco, 2026-11-22). "By default" means it can be switched off.
    - **Forecast keeps** the hero temperature with the sun/moon path and the time; it gets a **spacing
-     pass** against Material's spacing guidance using the kit's tokens.
-   - **The moon card gets reworked** with the move to `motion-ui`: it becomes a partial sheet built from
-     the kit (it doesn't follow the Material work so far).
+     pass** against Material's spacing guidance using Solstice tokens.
+   - **Keep the moon dial interaction** and evaluate a Material sheet with a connected transition.
 3. **Skeuomorphism moves into interaction, not looks** (Marco, 2026-11-22): physical feel (springs,
    drag, press, peel, haptics) stays; visuals follow a more standard design. The postcards go first.
 4. **Proactive alerts the Gradient Weather way** (Marco, 2026-11-22: "should be used as well"):
@@ -67,15 +89,15 @@ logs, session notes or build reports here.
 ### Project
 | Topic | Decision |
 |---|---|
-| What | Independent Solstice weather app, reconstructed without reusing Breezy implementation; inherited code is a temporary migration substrate subject to audit and replacement |
+| What | Independent Android weather app in a separate repository with fresh history |
 | Business model | Non-commercial project; no monetization through advertising, subscriptions, paid features, or in-app purchases is planned. Reassess provider terms if this decision changes |
-| Name and ID | Solstice, `io.github.information89.solstice` (required: upstream's licence forbids the Breezy name) |
+| Name and ID | Solstice is the working product name. Decide rebuild application ID, signing and coexistence before setup |
 | Minimum Android | 10 (API 29), since 2026-11-21 |
-| Flavor shipped | `basic`; never build with `-Pbreezy` |
-| Upstream sync | None. Do not sync Breezy changes; audit and replace inherited implementation under the Solstice reconstruction plan |
-| Weather sources | Worldwide + North America; AccuWeather disabled for now; current-location name from Android's geocoder |
-| Widgets | Solstice-owned; inherited widgets are temporary migration substrate and must be audited and replaced |
-| Motion | Separate repo (`INFORMATION89/Motion-UI`, Apache-2.0), a git submodule built with `includeBuild` |
+| Legacy flavor | `basic`; legacy reference builds must never use `-Pbreezy` |
+| Source history | Start with fresh history and use the provenance rules for all imports |
+| Weather | Fixtures initially. Confirm coverage and provider terms before adopting a production adapter |
+| Widgets | Legacy widgets are reference only. Set scope separately before building a Solstice-owned version |
+| Motion | Compose and Material APIs first. Legacy submodule details are recorded in [INTEGRATIONS.md](INTEGRATIONS.md) |
 
 ### Look and feel
 | Topic | Decision |
@@ -87,21 +109,13 @@ logs, session notes or build reports here.
 | Toolbar | One toolbar at shell level: a pages pill (navigation only) plus one accessory (home: Search; window: Pin); contexts are data. **Its current animation stays** (Marco, 2026-11-22) |
 | Close button | ✕ at the **end** of the header by default (Marco, 2026-11-22: easier to reach). **Motion option** to swap it with the leading button (✕ at the start, Apple's and Material's placement); mirrored for right-to-left. Back, predictive back and pull-down still close |
 | Handles | On the moon card and search, without tap actions (accessibility check pending) |
-| Look of cards | Standard, readable design; physical feel through interaction (Direction 3) |
+| Look of cards | Standard, readable design; physical feel through interaction (the interaction decision) |
 
-### Framework (decided 2026-11-22)
-- **Motion = two modules in one repo:** `motion` (core: springs, gestures, morphs, haptics; Compose
-  only) and `motion-ui` (the UI kit: theme, page frame, card, sheet pieces, header buttons, glass;
-  Material 3 and Haze). The kit never leaks into the core.
-- **Tokens:** the kit defines the names with neutral Material-based defaults; each app passes its own
-  values through the kit's theme. Solstice passes its current values.
-- **Springs:** speed (fast, default, slow) × bounce (subtle, slight, playful) for movement: **movement
-  always has some bounce** (Marco's opinion; a lab switch compares it with none). Effects springs
-  (opacity, colour, blur) never bounce; Reduce Motion removes bounce; `wobble` stays for the toolbar bud.
-- **Reduce Motion:** Apple's list, built into every Motion piece.
-- **Materials:** glass for controls, navigation and sheets; a thicker card material for cards.
-- **Motion Lab:** Motion's own app, built on the kit.
-- **No typed-in values:** CI check with a reviewed allowlist that only shrinks.
+### Design system
+
+- Solstice owns its tokens and uses Material theme, layout and components where they fit.
+- Preserve interruptible, responsive movement and an accessible reduced-motion form. Verify
+  recognizability against approved captures before prescribing timing, spring values or effects.
 
 ### Places and travel (decided 2026-11-22)
 - **Home is your current location** by default. Without location access, onboarding asks you to
@@ -139,15 +153,15 @@ Values follow the unit settings; a card is skipped when the source has no data f
   moon's, opening a sun sheet (sunrise, sunset, daylight, UV through the day).
 - **What to wear** (Marco, 2026-11-23): a Forecast card that **always shows**; what it covers depends on the
   time (today by day, tomorrow morning from the evening switch). Can also be one of the alerts you choose
-  (Direction 4).
+  (the alerts decision).
 - **UV** (Marco, 2026-11-23): the UV card opens the sun sheet with UV first. The card (and the sun button)
   **turns red when UV is very high** (WHO 8 and above), with an icon or word too, never colour alone. The UV
   part of the sheet: today's index as a number, a **timeline of the next hours**, and **what to do** for
   the current level (e.g. sunscreen, shade at midday), following WHO's guidance per level.
 - **What to wear suggests sunscreen** from the same UV rule (one shared rule, like rain).
 
-### Messages (decided 2026-11-22; a Motion UI component)
-- Several at once: **two options in Motion UI**, queue-and-merge (priority order, repeats merge, one
+### Messages (decided 2026-11-22)
+- Several at once: two design options, queue-and-merge (priority order, repeats merge, one
   morphs into the next) or stacked above the toolbar.
 - Up to **two lines** (the action moves below when it doesn't fit); always an icon, chosen by the
   message's kind (never matched from its text).
@@ -158,7 +172,7 @@ Values follow the unit settings; a card is skipped when the source has no data f
 
 - **Shared foundation:** [Personal Systems Coordinator](https://github.com/INFORMATION89/Personal-Systems-Coordinator) is the planned provider-neutral foundation for optional, user-controlled synchronization across the application family.
 - **Solstice use case:** when designing and integrating recommendations, account for carrying explicit recommendation preferences and any approved, portable personalization state between the user's devices.
-- **Not a current dependency:** recommendations and local weather learning must continue to work without a connected provider. PSC research, provider selection, data categories, schemas, encryption and conflict behavior are still open.
+- **Local-first:** recommendations and local weather learning work without a connected provider. Use [INTEGRATIONS.md](INTEGRATIONS.md) for current PSC readiness and the outstanding Solstice decisions.
 - Keep explicit preferences, derived personalization, Meridian's local forecast-learning records and optional public weather-data contribution as separate data categories. Linking a storage provider must not enable telemetry or public weather-data contribution.
 - Integration checkpoint and ownership boundaries: [docs/research/PERSONAL_SYSTEMS_COORDINATOR.md](research/PERSONAL_SYSTEMS_COORDINATOR.md). Do not implement a provider integration until the PSC research and contracts are reviewed.
 
@@ -173,45 +187,37 @@ Values follow the unit settings; a card is skipped when the source has no data f
   and Google's weather apps.
 - Docs and README written as a product's (no plugin side plans or hobby wording).
 - Store-facing text (name, description, About) written like a real product.
-- Solstice keeps its current provider path behind app-owned boundaries while Meridian has no production
-  consumer API. Any future Meridian adoption requires the stable, approved contract described in
-  INTEGRATIONS.md; Solstice retains presentation, settings, lifecycle and user-facing policy. The
-  remaining Breezy-derived code stays under its applicable LGPL obligations; Motion-UI stays Apache-2.0.
+- Keep the legacy provider path for reference. The separate rebuild starts with deterministic weather fixtures and evaluates a production Meridian adapter at SOL-R4.
 
-### Motion (full rules: MOTION.md)
-- Springs only, from tokens; things morph, never pop; one material per morph; the button becomes the card.
-- Nothing blocks input, except page changes (the pager springs itself; a tap first stops it).
-- Pages: one page spring (`Motion.momentum`) for swipes and tab taps, bouncing past the ends.
-- Morphs: `SpringMorph` (iOS-style). A window grows from and closes into its postcard's live position.
-  Opening owns the screen; everything that grows out of a page belongs to that page.
-- Haptics: Motion's `Haptic` tokens only; no new haptics without agreeing them.
-- Edge blur: Motion's `EdgeBlurDefaults`, bands derived from the chrome over each edge.
-- Glass draws with Haze; the edge blur stays Motion's own (measured faster).
+### Motion
+
+Follow [MOTION.md](MOTION.md) and the [behavior catalog](BEHAVIOR_CATALOG.md). Use app tokens,
+keep input responsive during transitions, and test interruption, system back and reduced motion.
 
 ### Content
 - **Summaries:** one question per summary, the top 1–2 facts from a priority list, nothing extra when
   nothing is useful. Forecast: "What do I need to know about today?" (alert; precipitation start/stop;
   high and when, compared with yesterday if the source has it; extremes only). From 6 PM (adjustable)
   it answers "tonight and tomorrow". This week: rain days, warmest day, coldest night, plus the trend
-  and the weekend when useful. Engine built (`shell/Summary.kt`), not wired; every new sentence goes
+  and the weekend when useful. Legacy summary experiments are reference material; every new sentence goes
   to Marco before it ships. Details: archive, "Summaries: what they say".
 - **"Rain", "snow" or "precipitation":** rain-only says rain, snow-only says snow, either says
   precipitation; everywhere, This week included.
 - **Last updated line** at the bottom of Forecast ("Updated 12 min ago · Open-Meteo", "Couldn't
   update · Try again" only on a real failure).
 - **Refresh on a cold start:** the main place, whatever its age (API cost checked: no floor needed).
-- **Moon card (F5):** tonight line, three tiles, Motion's `Dial`, close button from the framework.
+- **Moon card (F5):** tonight line, three tiles, accessible dial and close button.
 - Writing: WRITING.md (future tense, natural, "The moon…", never "it"; 12-hour times follow the system).
 
 ### Settings and navigation
-- Settings on Navigation 3 (N1 done; N2 one stack and N3 adaptive still to do).
-- Reordering with the Reorderable library; M3 controls everywhere except the toolbar and postcards.
+- Evaluate Navigation 3 for settings and the shell at SOL-R1/R3.
+- Prove accessible reorder behavior using Compose first. Review a maintained library only for an identified gap.
 
 ## Open questions (to settle with Marco)
 
-1. **Card catalog leftovers:** where the switch for "important cards move to the top" lives.
-2. **Outlook's content:** which proactive answers it gives (Direction 6); proposal in PROPOSALS.md.
-3. **The card material's values** (opacity, blur), picked in the lab on Saturday.
+1. **Card catalog leftovers:** where to put the setting for forecast card priority.
+2. **Outlook's content:** which proactive answers it gives (the Outlook decision); proposal in PROPOSALS.md.
+3. **The card material's values** (opacity, blur), to evaluate in Solstice Lab.
 4. **Proactive alerts (Direction 4):** which alerts at first, their defaults and wording, and where you
    switch them on. Proposal and wording: PROPOSALS.md section 4, WRITING.md section 9 (2026-11-23).
 5. **Optional sources** (Marco, 2026-11-23: with very local sources, don't bundle everything). Facts:
@@ -228,7 +234,7 @@ Values follow the unit settings; a card is skipped when the source has no data f
 
 ## Research queue
 
-These are Solstice-owned experience questions, not implementation tasks for Motion-UI or Meridian.
+These are Solstice-owned experience questions.
 They remain proposals until reviewed and approved:
 
 1. Gradient Weather's rain countdown on screen: how it looks and how it disappears.
@@ -237,53 +243,3 @@ They remain proposals until reviewed and approved:
 4. Proactive channels: Live Updates, daily brief, clothing.
 5. Card explainers: short Solstice texts, with "Read more" from Wikipedia (CC BY-SA: credit and link,
    never silently edited).
-
-## Historical fork modifications (reference only)
-
-The following records earlier fork-specific changes. It is not a current task list or a substitute for inspecting the code.
-
-### Upstream files touched
-- `app/src/main/kotlin/org/breezyweather/ui/theme/compose/Theme.kt`: `BreezyWeatherTheme` delegates
-  to `ExpressiveTheme`; upstream's placeholder purple schemes removed (F1).
-- `app/src/res_fork/**`: launcher icon (F0; fork-only resources).
-- `ui/settings/preference/composables/SwitchPreference.kt`: check/close icon in the switch thumb (F2).
-- `ui/settings/preference/composables/ListPreference.kt`: inline button group for small choices;
-  bottom sheet replaces the list dialog (old dialog code removed) (F2).
-- `ui/settings/preference/composables/Preference.kt`: leading icon → `IconBadge` (F2).
-- `ui/common/widgets/insets/FitSystemBarComposeWrappers.kt`: `LargeTopAppBar` →
-  `LargeFlexibleTopAppBar` (F2).
-- `ui/main/MainActivity.kt` + `res/layout/activity_main.xml` (phone layout): host the Solstice shell in
-  a `solstice_shell` ComposeView, hide/show upstream's HomeFragment as "More details", route
-  `setManagementFragmentVisibility` to the Places page (F3).
-- `ui/common/widgets/Material3Widgets.kt`: `Material3ExpressiveCardListItem` morphs its inner corners
-  while pressed (F2).
-- `ui/settings/preference/composables/MultiListPreference.kt`: `AlertDialogNoPadding` → `SheetDialog`;
-  row icons → `IconBadge` (also in `ListPreference.kt`, `SwitchPreference.kt`) (F2).
-- `common/utils/helpers/IntentHelper.kt`: the three reorder screens open `ReorderActivity` (F2).
-- `AndroidManifest.xml`: `ReorderActivity` entry (F2).
-- **Cut (2026-11-18):** deleted packages `wallpaper/` (live wallpaper) and
-  `remoteviews/presenters/notification/` (notification widget), `res/xml/live_wallpaper.xml`.
-  References removed in `AndroidManifest.xml`, `background/receiver/BootReceiver.kt`,
-  `ui/settings/compose/ModulesSettingsScreen.kt`; `sources/RefreshHelper.kt` keeps
-  `updateNotificationIfNecessary` / `updateWallpaperIfNecessary` as no-op stubs so their callers stay
-  unchanged. Their strings and settings keys are left in place (harmless).
-- **Cut (2026-11-18), weather sources:** deleted 40 source packages (European, Asian/Pacific and
-  African national services, incl. Infoplaza and Baidu IP) from `main`, `src_nonfreenet` and
-  `src_freenet`, plus `sources/FmiServiceStub.kt` and `sources/InfoplazaServiceStub.kt`. Only
-  `sources/SourceManager.kt` referenced them (imports, constructor, lists; national list now typed
-  `persistentListOf<Source>`). Their strings, API-key build fields and settings keys are left in
-  place (harmless). Also removed the live wallpaper's leftover unit test
-  (`test/.../wallpaper/FramePacingTest.kt`).
-- `sources/SourceManager.kt`: default address lookup is Android's geocoder when present (Nominatim
-  otherwise).
-- `gradle.properties`: fork links filled in (`app.report_issue`, source, releases, install, privacy,
-  GitHub org/repo/prefix).
-- `app/build.gradle.kts`: `profile` build type (release code, debug-signed, `.profile`) (2026-11-19).
-- `settings.gradle.kts`, `app/build.gradle.kts`, `gradle/libs.versions.toml`: Motion (`includeBuild`
-  of the `motion/` submodule since 2026-11-21) and the Haze dependency (2026-11-19).
-- `buildSrc/.../AndroidConfig.kt`: minimum Android 10 (2026-11-21).
-- Added: `res/values/strings_expressive.xml` (new strings kept out of upstream's `strings.xml`;
-  English only so far).
-- Added (no upstream equivalent): `.gitattributes` (LF, so Spotless passes on Windows),
-  `app/src/main/res/font/google_sans_flex.ttf`, `third_party/fonts/GoogleSansFlex-OFL.txt`,
-  `tools/make_icon.py`, `tools/make_symbols.py`, `app/src/main/kotlin/org/breezyweather/ui/expressive/**`.

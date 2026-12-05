@@ -12,8 +12,7 @@ including Claude Code. Then follow its reading order:
 4. [docs/AI_COST_POLICY.md](docs/AI_COST_POLICY.md) and the shared
    [AI Usage and Cost Policy](https://github.com/INFORMATION89/Motion-UI/blob/main/docs/AI_USAGE_POLICY.md)
    for model selection, context efficiency, spending controls, and verification costs.
-5. [docs/MODERNIZATION_CHECKLIST.md](docs/MODERNIZATION_CHECKLIST.md) before continuing documentation,
-   CI, privacy, or app governance cleanup.
+5. Follow the legacy freeze and SOL-R0 evidence tasks in the current handoff.
 
 Read specialist references only as needed: [DESIGN.md](docs/DESIGN.md), [MOTION.md](docs/MOTION.md),
 [WRITING.md](docs/WRITING.md), [UI_SYSTEMS.md](docs/UI_SYSTEMS.md), [PROPOSALS.md](docs/PROPOSALS.md),

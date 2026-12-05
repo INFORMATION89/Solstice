@@ -1,69 +1,55 @@
-# External dependencies: Solstice consumer boundaries
+# Solstice integration boundaries
 
-This document describes only what the Solstice app consumes and what the app must keep owning.
-It is not a roadmap, architecture plan, API proposal, or acceptance plan for an external project.
-Each dependency's implementation, release process, and technical decisions belong in its own repo.
+Readiness snapshot · 2026-12-04. Each project owns its implementation and releases. Solstice owns
+its UI, saved places, permissions, settings, refresh lifecycle, notifications, recommendations,
+privacy and integration acceptance. Review exact public APIs and published Android packages before
+adoption. Both upstream projects' root licenses are Apache-2.0. Verify notices and the actual
+packaged dependency graph independently.
 
-## Motion-UI — UI and motion dependency
+## Meridian weather
 
-Repository: [INFORMATION89/Motion-UI](https://github.com/INFORMATION89/Motion-UI)
+The [pinned Meridian handoff](https://github.com/INFORMATION89/Meridian-Engine/blob/44aa6d0ee840592c2000a6d8acfd0e9475926e0a/continue.md)
+reports S2 place search and S3 optional offline forecast storage merged, with the Mexico alerts
+specification, Android distribution and standalone sample still ahead. The MER-0.1 platform probe and
+experimental M1 desktop CLI supply earlier evidence. The S3 review reproduced retention/deletion
+edge cases on desktop and did not cover Android. The [GitHub release list](https://github.com/INFORMATION89/Meridian-Engine/releases)
+was empty. This review did not establish a supported production Android package or Solstice
+integration. The current legacy app still uses inherited weather providers.
 
-Solstice consumes Motion Core from its `motion/` Git submodule through the Gradle composite build.
-The submodule must remain pinned to an exact reviewed commit. A dependency update is a separate
-Solstice change: inspect the upstream diff, confirm the public API and licence, initialize a clean
-recursive checkout, then run the app's relevant tests and build on the exact new pointer.
+Before SOL-R4, use a deterministic fixture implementation of an app-owned weather interface with
+current/hourly/daily forecasts, place search, alerts, freshness, provenance, and empty, stale, partial,
+offline and failure cases. Keep fixture tests offline. The release adapter maps approved Meridian
+facts, units, timestamps, uncertainty and sources into app-owned models. Solstice supplies locations
+under its own permission controls and owns advice, notification thresholds and wording.
+SOL-R4 requires an exact artifact, public Android API, Android sample and physical-device evidence,
+cancellation/error mapping, offline and deletion/backup behavior, coverage, provider terms and
+distribution notices. Keep raw learning records and any contribution consent outside the UI contract.
 
-**Solstice owns:** its toolbar and bud, page and navigation policy, app screens, cards and sheet
-content, weather-specific composition, labels, icons, visual identity, theme values, accessibility
-choices, and all product behavior. The existing animated toolbar is part of Solstice's identity and
-must not be removed or redesigned as incidental dependency work.
+## Personal Systems Coordinator (PSC)
 
-**Motion supplies:** generic, documented motion and interaction primitives, and only components
-that are actually present in the pinned version. Solstice's consumer-side acceptance requires those
-primitives to remain interruptible and not swallow unrelated taps or gestures. If a generic capability
-or defect must change upstream, it is handled by that library's owner; Solstice records only its own
-workaround or later adoption of a stable, reviewed API. Do not assume an unmerged API is available.
+The [pinned PSC handoff](https://github.com/INFORMATION89/Personal-Systems-Coordinator/blob/7bc37443905f93411a6bee55e6bf0691d968b0c6/continue.md)
+records the Phase B sync implementation, public host API and an Android AAR and host sample from
+[PR #52](https://github.com/INFORMATION89/Personal-Systems-Coordinator/pull/52). The reported arm64
+API 36 emulator tests cover Keystore, file coordination and local-folder sync via WorkManager.
+Physical arm64 and live GitHub sign-in/validation are open. Commonplace is the lead client. The
+[pinned Solstice use case](https://github.com/INFORMATION89/Personal-Systems-Coordinator/blob/7bc37443905f93411a6bee55e6bf0691d968b0c6/docs/INTEGRATION_SOLSTICE.md)
+is a candidate, and the [GitHub release list](https://github.com/INFORMATION89/Personal-Systems-Coordinator/releases)
+was empty. No approved production Solstice package, sync schema or integration was verified.
 
-Do not assume a component, module, or API exists merely because it appears in an external proposal.
-Use only what is actually present in Solstice's exact pinned revision, and verify availability again
-when a dependency update is proposed.
+Default to app-owned, local-only preferences without accounts, provider calls or sync setup.
+For SOL-R5, begin with a minimal versioned payload of explicitly chosen recommendation preferences
+if approved. Saved-place sync, derived personalization, forecasts and Meridian learning require
+separate decisions. Exclude precise location/history, logs, raw observations, credentials and device
+identifiers from the initial payload. Keep sync consent separate from optional weather-data
+contribution. Solstice owns field semantics, migrations and which records can leave the device.
+PSC owns provider access, portable sync mechanics and status. Verify exact artifact/API, Android
+support, provider terms, account/storage controls, conflicts, deletion recovery and disconnect before
+enabling sync. A disconnected, paused or failed provider must leave the app usable.
 
-## Meridian-Engine — meteorological engine dependency
+## Motion-UI and Haze on the legacy build
 
-Repository: [INFORMATION89/Meridian-Engine](https://github.com/INFORMATION89/Meridian-Engine)
-
-Solstice does **not** currently depend on a production Meridian artifact or public weather API.
-The app's current weather behavior still runs through inherited provider code. That path is temporary migration substrate, not the target architecture; Solstice is being reconstructed independently and must not retain or extend Breezy implementation as its long-term engine.
-The MER-0.1 platform and packaging probe was merged into Meridian-Engine's `main` through PR #15
-on 2026-11-26, but it remains a compatibility/test harness, not a production weather engine or
-consumer-ready forecast API. Its successful platform and licence checks do not authorize Solstice
-integration. Do not integrate the probe, an experimental package, or an unpublished API as a
-production weather engine.
-
-**Meridian owns:** reusable meteorological data and reasoning, including normalized observations and
-forecasts, derived weather signals, event detection, source evidence, provenance, quality, freshness,
-probabilities, confidence, uncertainty, and explanations where its approved contract supports them.
-
-**Solstice owns:** the consumer experience and policy built on top of weather data. This includes
-presentation, saved places, permissions, app refresh scheduling and lifecycle, app settings,
-notifications and Live Updates, data-sharing consent, and practical/personalized recommendations:
-what to wear, clothing and footwear, whether to carry an umbrella, sunscreen or shade, activity and
-outdoor-planning advice, personal preferences, alert thresholds, cooldowns, wording, and delivery.
-
-Keep the weather evidence distinguishable from the advice Solstice derives from it. Never make
-Meridian depend on Solstice, its UI, product language, preferences, repository, or lifecycle. Never
-place Solstice-specific recommendation models or policies in Meridian's core.
-
-A future Solstice integration can be specified only against an approved, stable public API and
-distribution artifact, after product-owner approval and a Solstice-side review of Android support,
-licensing/notices, privacy, cancellation/errors, refresh lifecycle, offline behavior, and regression
-parity. Until then, keep the current app path working. Do not choose Meridian's language, storage,
-networking, provider list, algorithms, or release packaging here; those decisions belong to
-Meridian-Engine.
-
-## General rule
-
-External dependencies are inputs to Solstice, not workstreams that Solstice manages. Solstice plans
-contain app requirements and app-side adoption work only. A dependency's internal roadmap, milestones,
-lab tasks, API implementation, or platform expansion must never be copied into PLAN.md, ROADMAP.md,
-or CONTINUE.md.
+The legacy [settings](https://github.com/INFORMATION89/Solstice/blob/58109ef7a739a37b2d9aa6b2c4852703cd60c21b/settings.gradle.kts) use `includeBuild("motion")` for the
+[Motion-UI submodule](https://github.com/INFORMATION89/Motion-UI/tree/25ffa862f503b482ed98671cd5eab66040f0d75f)
+and the [catalog](https://github.com/INFORMATION89/Solstice/blob/58109ef7a739a37b2d9aa6b2c4852703cd60c21b/gradle/libs.versions.toml) declares Haze 2.1.0. Reproduce the
+legacy reference from its existing pins. The fresh rebuild has no Motion-UI prerequisite.
+See [DEPENDENCIES.md](DEPENDENCIES.md) for Compose-first research and the optional Haze evaluation.
