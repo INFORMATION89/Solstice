@@ -1,5 +1,7 @@
 # Personal Systems Coordinator: future Solstice integration
 
+> Historical reference. See [INTEGRATIONS.md](../INTEGRATIONS.md#personal-systems-coordinator-psc) for current evidence and adoption gates.
+
 **Status:** planning note · research pending · no implementation approved  
 **Date:** 2026-11-26
 
@@ -18,7 +20,7 @@ This is a future integration point, not a new runtime dependency today.
 - **Outlook:** recommendation content such as "Best time to be outside" and notable weather ahead (see PLAN.md and PROPOSALS.md).
 - **What to wear:** recommendations shaped by weather conditions and the user's comfort.
 - **User-adjustable comfort preference:** the Outlook proposal already anticipates that a person may nudge their comfort preference warmer or cooler.
-- **Meridian learning:** forecast-error history and local corrections are currently designed to run on the phone (ENGINE_SPEC.md section 8). This is a separate data category from recommendation preferences.
+- **Meridian learning:** forecast-error history and local corrections are currently designed to run on the phone (see the current integration boundary above). This is a separate data category from recommendation preferences.
 
 ## Candidate data categories
 
@@ -68,4 +70,4 @@ Do not delay the first recommendation design waiting for PSC to be implemented. 
 - [PSC principles](https://github.com/INFORMATION89/Personal-Systems-Coordinator/blob/main/docs/PRINCIPLES.md)
 - [PSC research plan](https://github.com/INFORMATION89/Personal-Systems-Coordinator/blob/main/docs/RESEARCH_PLAN.md)
 - [PSC Solstice integration brief](https://github.com/INFORMATION89/Personal-Systems-Coordinator/blob/main/docs/INTEGRATION_SOLSTICE.md)
-- Solstice: PLAN.md, PROPOSALS.md, RULES.md and Meridian ENGINE_SPEC.md.
+- Solstice: PLAN.md, PROPOSALS.md, RULES.md and the pinned Meridian handoff in INTEGRATIONS.md.

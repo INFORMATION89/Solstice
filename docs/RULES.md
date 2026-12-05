@@ -3,6 +3,21 @@
 These rules govern work in the Solstice application repository only. These rules come before speed and before any task.
 They change only with the project owner's approval. If a task seems to need breaking one, stop and ask.
 
+## Legacy maintenance and rebuild scope
+
+- Legacy feature development is frozen under this policy upon adoption on `main`. Allow bounded
+  documentation/evidence and separately approved critical fixes or compliance work. Repository
+  settings, archived status and release configuration are separate administrative decisions.
+- Preserve existing LGPL-3.0, additional terms, third-party notices, attribution, Git history and
+  distribution obligations. Verify legal obligations on the relevant source and artifacts.
+- Implement new features only in the separately authorized fresh repository. Apply Apache-2.0 to
+  original rebuild work and record third-party code and assets under their applicable terms.
+  Use the [provenance register](PROVENANCE.md) for proposed transfers and approval evidence.
+- Start with Compose and Material public APIs. Require an acceptance criterion and evidence of the
+  gap before adopting a maintained dependency or writing a custom primitive. Require owner review
+  for architectural changes. Reuse app-owned components and tokens, and keep modules proportionate.
+  Motion-UI is a legacy runtime dependency only.
+
 ## 1. Ask first, always
 
 1. **Plans are made in chat with the project owner.** Coding sessions only carry out what's agreed in
@@ -18,10 +33,10 @@ They change only with the project owner's approval. If a task seems to need brea
 ## 2. App and dependency boundaries
 
 1. Solstice owns its Android application, screens, weather presentation, saved places, permissions, lifecycle, refresh scheduling, notifications, user-facing recommendations, privacy choices, and product decisions.
-2. Motion-UI and Meridian-Engine are independent projects. Their implementation, architecture, releases, internal roadmaps, and tests belong in their own repositories.
+2. Motion-UI, Meridian-Engine and PSC are independent projects. Their implementation, architecture, releases, internal roadmaps, and tests belong in their own repositories.
 3. Solstice consumes only APIs and artifacts present in the exact reviewed dependency revision. Pin dependencies, review licences and public APIs, and test the app-side integration before updating a pin.
 4. A reusable capability that belongs in an external dependency must be proposed and implemented there first. Solstice records only its consumer requirements, integration contract, and app-side adoption.
-5. Solstice is being reconstructed as an independent application. Do not introduce new Breezy code or copy upstream implementation. Existing inherited files remain subject to the app audit and replacement plan; preserve their applicable licence notices until they are removed.
+5. Do not introduce Breezy code in the rebuild without separate written origin, rights and compatibility review for the exact material. Keep inherited code and its applicable notices in the legacy reference.
 
 ## 3. Never hardcode anything
 
@@ -64,16 +79,14 @@ For app-owned provider coverage and attribution, use [COVERAGE.md](COVERAGE.md).
 
 ## 5. Clean-room development and provenance
 
-Solstice is being reconstructed as an independent application. Meridian-Engine and Motion-UI are
-independent projects with their own repositories and ownership. These rules govern only the
-Solstice work performed in this repository.
+These rules govern SOL-R0 evidence and any proposals to import material into the separate rebuild.
 
 1. **Do not introduce copied upstream implementation.** New Solstice code must be original work
    based on public specifications, documented behavior, platform APIs, and approved dependencies.
    Do not copy, translate, or closely paraphrase Breezy Weather or another project's source.
 2. **Existing inherited code is not automatically approved for reuse.** Keep it in the audit scope;
-   classify it for removal, replacement, or an explicitly justified temporary retention. Preserve
-   applicable licence and attribution notices while inherited code remains.
+   record whether it is excluded, requires independent reimplementation, or is reviewable under
+   verified terms. Preserve all applicable licence, attribution and distribution obligations in legacy.
 3. **Allowed references:** public specifications and standards (CAP, METAR, WMO), service API
    documentation and terms, published research, platform documentation and guidelines, our own
    project documents, and externally observable behavior. Use libraries through their public APIs
@@ -130,12 +143,10 @@ Full rules in [MOTION.md](MOTION.md). In short:
 
 ## 9. Done means checked
 
-A change is done when:
-1. CI passes the formatting, no-hardcoding, relevant app/dependency unit-test, and required build checks;
-2. app-owned logic has unit tests; app-side Motion-UI behavior is covered by the consumer integration contract and tests; Motion Lab demos and Motion-UI API documentation remain owned by the Motion-UI repository;
-3. it was checked on the Pixel (profile build for smoothness; frame stats when motion changed), or is
-   clearly marked "not checked on the phone";
-4. the docs are updated: PLAN.md (decisions), LOG.md (a dated line), and ROADMAP.md (ticked). Dependency-owned documentation changes belong in the dependency repository.
+1. For documentation, verify links and review the diff against the agreed scope. Existing required PR checks still apply.
+2. For runtime work, run formatting, no-hardcoding, focused unit/contract tests, and required build checks.
+3. Verify runtime work on a physical Android device when applicable. Measure frame timing for motion changes. Record checks that were not run.
+4. Update PLAN.md, LOG.md and ROADMAP.md where decisions or gate evidence changed. Keep dependency-owned documentation in the dependency repository.
 
 ## 10. Docs
 

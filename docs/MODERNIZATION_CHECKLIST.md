@@ -1,5 +1,7 @@
 # Solstice modernization checklist
 
+> Historical reference. See [ROADMAP.md](ROADMAP.md) for the active SOL-R0–R6 gates.
+
 **Scope:** Solstice Android application repository only  
 **Origin:** [#14 — Solstice documentation, AI governance, and Gradle CI](https://github.com/INFORMATION89/Solstice/pull/14) (merged). This follow-up restores its baseline on current `main` and reconciles later changes.  
 **Status snapshot:** 2026-11-27
