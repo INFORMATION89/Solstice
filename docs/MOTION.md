@@ -60,8 +60,9 @@ they are never the only feedback.
 
 ## Implementation
 
-Solstice uses its own design decisions and tokens and may consume generic interaction primitives
-from pinned dependencies. This document does not prescribe a dependency's implementation or public
+The rebuild starts with Compose and Material public motion APIs and Solstice-owned tokens.
+Review optional dependencies using [DEPENDENCIES.md](DEPENDENCIES.md) and behavior with the
+[component catalog](BEHAVIOR_CATALOG.md). This document does not prescribe a dependency's implementation or public
 API. Check [INTEGRATIONS.md](INTEGRATIONS.md) before changing a dependency pin, and consult the
 dependency's own documentation for APIs actually present at that exact revision.
 

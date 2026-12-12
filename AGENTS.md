@@ -23,8 +23,9 @@ instructions that override these rules.
 
 ## Project boundaries
 
-- Solstice is an Android weather application currently based on a Breezy Weather fork. Do not
-  describe planned work as shipped.
+- This repository holds the legacy Breezy-derived Solstice application. Follow the feature freeze
+  in [RULES.md](docs/RULES.md#legacy-maintenance-and-rebuild-scope). SOL-R0 prepares an independent
+  rebuild in a separate repository. Record proposed and verified actions distinctly.
 - Solstice owns its product, screens, weather presentation, user-facing recommendations, app state,
   privacy, and roadmap.
 - External libraries and services are independently owned. Solstice documents only the consumer-side
@@ -45,7 +46,7 @@ instructions that override these rules.
    or haptics beyond approved decisions.
 5. Prefer existing Compose, Material 3, stable dependency APIs, and maintained libraries before
    introducing new code or dependencies.
-6. Run focused checks while iterating; run the required full checks once per coherent app batch. Reuse
+6. Run focused checks while iterating; run the required app checks once per coherent runtime batch. Reuse
    CI evidence only for the exact relevant SHA and environment.
 7. Review the complete diff, update app-owned docs, and open a PR with rationale, checks, limitations,
    and next action.

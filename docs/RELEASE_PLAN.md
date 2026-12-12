@@ -1,5 +1,7 @@
 # Solstice product and release plan
 
+> Historical reference. See [ROADMAP.md](ROADMAP.md) for the active SOL-R0–R6 gates.
+
 **Status:** proposed baseline for the first public release, recorded 2026-11-26. This document defines product scope and release gates; it does not claim that every listed feature is implemented today.
 
 ## 1. Product goal
