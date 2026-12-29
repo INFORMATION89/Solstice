@@ -77,6 +77,15 @@ the later app-side adoption of a stable, approved contract.
 - Never duplicate the same repository exploration, implementation, or full CI run across agents
   without a clear independent-review reason.
 
+## Skills and limits
+
+This app is frozen, so it doesn't get the owner's full agent rules. Those are in the new Solstice, [solstice-rebuild](https://github.com/INFORMATION89/solstice-rebuild). These few apply here too:
+
+- **Skills,** on the owner's computer: `file-pr`, `babysit-pr` (always `--until green`), `leaving-pr-comments`, `modernize` (old pull request), `catch-up` (when the owner says it). While the freeze in [RULES.md](docs/RULES.md#legacy-maintenance-and-rebuild-scope) holds, `modernize` and `catch-up` stop at their report.
+- **Testing:** builds and tests take 10 minutes per commit and 30 per branch at most. Never use the owner's screen or phone before they say "use my screen" or "use my phone".
+- **Force push** only your own pull request's branch, with `--force-with-lease`. Ask before merging, closing a pull request or deleting unmerged work.
+- **Questions:** one per message, in plain words, with your pick.
+
 ## Reporting
 
 Every non-trivial task ends with: outcome, branch/PR and exact SHA, files changed, checks run and
